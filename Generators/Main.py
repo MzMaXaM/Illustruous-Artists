@@ -1,10 +1,15 @@
 import os
 
-# Directories containing the images
-image_dir = os.path.join(os.path.dirname(__file__), 'Images')
+# Paths relative to this script
+script_dir = os.path.dirname(__file__)
+project_root = os.path.dirname(script_dir)
+
+# Directory containing the images (at project root)
+image_dir = os.path.join(project_root, "Images")
+artists_txt_path = os.path.join(project_root, "artists.txt")
 
 # HTML template for the main page
-html_template = '''
+html_template = """
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -71,49 +76,92 @@ html_template = '''
             text-decoration: none;
             font-size: 18px;
         }
+        #copy-notification {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: #ffffff;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease-in-out;
+        }
+        #copy-notification.visible {
+            opacity: 1;
+        }
     </style>
     <script>
-        function copyToClipboard(text) {
-            const el = document.createElement('textarea');
-            el.value = text;
-            document.body.appendChild(el);
-            el.select();
-            document.execCommand('copy');
-            document.body.removeChild(el);
-            alert('Copied to clipboard: ' + text);
-        }
+        let copyNotificationTimeoutId;
+
+        const showCopyNotification = () => {
+            const el = document.getElementById('copy-notification');
+            if (!el) return;
+
+            el.classList.add('visible');
+
+            if (copyNotificationTimeoutId) {
+                clearTimeout(copyNotificationTimeoutId);
+            }
+
+            copyNotificationTimeoutId = setTimeout(() => {
+                el.classList.remove('visible');
+            }, 1000);
+        };
+
+        const copyToClipboard = (text) => {
+            navigator.clipboard
+                .writeText(`artist ${text}`)
+                .then(showCopyNotification)
+                .catch(showCopyNotification);
+        };
     </script>
 </head>
 <body>
     <h1>Illustruous Artists</h1>
     <div class="prompt-container">
         <div class="prompt positive-prompt">
-            <strong>Positive Prompt:</strong> 
+            <strong>Positive Prompt:</strong>
             masterpiece, 4k, high quality, artist: Eigaka. 1girl, solo, Sakura, pink short hair, green eyes, forehead protector, blushing, looking at viewer, smiling, white dress, green background, gradient background
         </div>
         <div class="prompt negative-prompt">
-            <strong>Negative Prompt:</strong> 
+            <strong>Negative Prompt:</strong>
             worst quality, low quality, text, censored, blurry, (watermark), artist signature, artist name
         </div>
     </div>
-    <a class="nav-link" href="combinations.html">View Artist Combinations</a>
-    <a class="nav-link" href="classicArtists.html">View Classic Artist</a>
+    <div id="copy-notification">Copied!</div>
     <div class="image-container">
         {images}
     </div>
 </body>
 </html>
-'''
+"""
 
-# Generate HTML for individual artist images
-image_html = ''
-for filename in os.listdir(image_dir):
-    if filename.endswith('.png') or filename.endswith('.jpg') or filename.endswith('.jpeg'):
-        # Extract the artist name from the filename
-        artist_name = filename.replace('_00001_', ' ').replace('.png', '').replace('.jpg', '').replace('.jpeg', '').replace('Artist-', '')
+# Generate HTML for individual artist images, iterating by artists.txt order
+image_html = ""
+
+with open(artists_txt_path, encoding="utf-8") as artists_file:
+    for line in artists_file:
+        artist_name = line.strip()
+        if not artist_name:
+            continue
+
+        # Expected filename pattern based on artist name
+        filename = f"Artist-{artist_name}_00001_.png"
+        image_path = os.path.join(image_dir, filename)
+
+        if not os.path.exists(image_path):
+            # Skip artists that don't have a corresponding image file
+            continue
+
+        # Escape single quotes for inline JS string
+        js_artist_name = artist_name.replace("\\", "\\\\").replace("'", "\\'")
+
         image_html += f'''
         <div class="image-item">
-            <img src="Images/{filename}" alt="{artist_name}" onclick="copyToClipboard('{artist_name}')">
+            <img src="Images/{filename}" alt="{artist_name}" onclick="copyToClipboard('{js_artist_name}')">
             <div class="caption">
                 <span class="artist">Artist:</span> <span class="artist-name">{artist_name}</span>
             </div>
@@ -121,11 +169,11 @@ for filename in os.listdir(image_dir):
         '''
 
 # Combine HTML template with images for main page
-final_html = html_template.replace('{images}', image_html)
+final_html = html_template.replace("{images}", image_html)
 
-# Save the HTML file for the main page
-output_path = os.path.join(os.path.dirname(__file__), 'index.html')
-with open(output_path, 'w') as file:
+# Save the HTML file for the main page at project root
+output_path = os.path.join(project_root, "index.html")
+with open(output_path, "w") as file:
     file.write(final_html)
 
-print('index.html have been created')
+print("index.html have been created")
